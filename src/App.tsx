@@ -118,6 +118,7 @@ export function App() {
   const isPaintingRef = useRef(false);
   const isPanningRef = useRef(false);
   const lastPanRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const pinchRef = useRef<{ dist: number; midX: number; midY: number } | null>(null);
   const lastSpawnTimeRef = useRef(0);
   const keysDownRef = useRef<Set<string>>(new Set());
 
@@ -430,9 +431,80 @@ export function App() {
         onWheel={(e) => {
           const factor = e.deltaY < 0 ? 1.12 : 0.89;
           cameraRef.current.zoom = Math.max(
-            0.45,
+            0.4,
             Math.min(3.5, cameraRef.current.zoom * factor)
           );
+        }}
+        onTouchStart={(e) => {
+          if (e.touches.length === 2) {
+            e.preventDefault();
+            isPaintingRef.current = false;
+            const t1 = e.touches[0];
+            const t2 = e.touches[1];
+            pinchRef.current = {
+              dist: Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY),
+              midX: (t1.clientX + t2.clientX) / 2,
+              midY: (t1.clientY + t2.clientY) / 2,
+            };
+          } else if (e.touches.length === 1) {
+            e.preventDefault();
+            pinchRef.current = null;
+            isPaintingRef.current = true;
+            const t = e.touches[0];
+            const { x, y } = screenToWorld(t.clientX, t.clientY);
+            hoverRef.current = { x, y };
+            applyToolAt(x, y, true);
+          }
+        }}
+        onTouchMove={(e) => {
+          if (e.touches.length === 2 && pinchRef.current) {
+            e.preventDefault();
+            const t1 = e.touches[0];
+            const t2 = e.touches[1];
+            const newDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+            const newMidX = (t1.clientX + t2.clientX) / 2;
+            const newMidY = (t1.clientY + t2.clientY) / 2;
+            const prev = pinchRef.current;
+
+            cameraRef.current.x -= (newMidX - prev.midX) / cameraRef.current.zoom;
+            cameraRef.current.y -= (newMidY - prev.midY) / cameraRef.current.zoom;
+
+            if (prev.dist > 5) {
+              const oldZoom = cameraRef.current.zoom;
+              const newZoom = Math.max(0.4, Math.min(3.5, oldZoom * (newDist / prev.dist)));
+              const canvas = canvasRef.current;
+              if (canvas) {
+                const rect = canvas.getBoundingClientRect();
+                const sx = newMidX - rect.left - canvas.width / 2;
+                const sy = newMidY - rect.top - canvas.height / 2;
+                cameraRef.current.x += sx * (1 / oldZoom - 1 / newZoom);
+                cameraRef.current.y += sy * (1 / oldZoom - 1 / newZoom);
+              }
+              cameraRef.current.zoom = newZoom;
+            }
+
+            pinchRef.current = { dist: newDist, midX: newMidX, midY: newMidY };
+          } else if (e.touches.length === 1 && isPaintingRef.current) {
+            e.preventDefault();
+            const t = e.touches[0];
+            const { x, y } = screenToWorld(t.clientX, t.clientY);
+            hoverRef.current = { x, y };
+            applyToolAt(x, y, false);
+          }
+        }}
+        onTouchEnd={(e) => {
+          if (e.touches.length < 2) {
+            pinchRef.current = null;
+          }
+          if (e.touches.length === 0) {
+            isPaintingRef.current = false;
+            hoverRef.current = { x: null, y: null };
+          }
+        }}
+        onTouchCancel={() => {
+          pinchRef.current = null;
+          isPaintingRef.current = false;
+          hoverRef.current = { x: null, y: null };
         }}
       />
 
