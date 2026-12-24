@@ -239,6 +239,31 @@ export function App() {
     handleResize();
     window.addEventListener('resize', handleResize);
 
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      if (e.ctrlKey) {
+        // Trackpad pinch-to-zoom anchored at cursor
+        const oldZoom = cameraRef.current.zoom;
+        const factor = Math.exp(-e.deltaY * 0.01);
+        const newZoom = Math.max(0.4, Math.min(3.5, oldZoom * factor));
+        const rect = canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left - canvas.width / 2;
+        const sy = e.clientY - rect.top - canvas.height / 2;
+        cameraRef.current.x += sx * (1 / oldZoom - 1 / newZoom);
+        cameraRef.current.y += sy * (1 / oldZoom - 1 / newZoom);
+        cameraRef.current.zoom = newZoom;
+      } else {
+        // Trackpad two-finger scroll to pan
+        cameraRef.current.x += e.deltaX / cameraRef.current.zoom;
+        cameraRef.current.y += e.deltaY / cameraRef.current.zoom;
+      }
+    };
+    const preventGesture = (e: Event) => e.preventDefault();
+
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    canvas.addEventListener('gesturestart', preventGesture, { passive: false });
+    canvas.addEventListener('gesturechange', preventGesture, { passive: false });
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (
         document.activeElement?.tagName === 'INPUT' ||
@@ -323,6 +348,9 @@ export function App() {
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      canvas.removeEventListener('wheel', onWheel);
+      canvas.removeEventListener('gesturestart', preventGesture);
+      canvas.removeEventListener('gesturechange', preventGesture);
     };
   }, []);
 
@@ -427,13 +455,6 @@ export function App() {
           isPaintingRef.current = false;
           isPanningRef.current = false;
           hoverRef.current = { x: null, y: null };
-        }}
-        onWheel={(e) => {
-          const factor = e.deltaY < 0 ? 1.12 : 0.89;
-          cameraRef.current.zoom = Math.max(
-            0.4,
-            Math.min(3.5, cameraRef.current.zoom * factor)
-          );
         }}
         onTouchStart={(e) => {
           if (e.touches.length === 2) {
@@ -558,7 +579,7 @@ export function App() {
       />
 
       <div className="controls-hint">
-        Left-click: Use tool • Right-drag / WASD: Pan • Scroll: Zoom • Space: Pause
+        Tap/Click: Use tool • 2-finger / Trackpad scroll: Pan • Pinch: Zoom • Space: Pause
       </div>
     </div>
   );

@@ -1,32 +1,57 @@
-# React + TypeScript + Vite
+# Pokebox
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A **WorldBox-style browser god-sandbox game** populated by all **151 Gen 1 Pokémon** — sculpt biomes, found Pokémon tribes and villages, watch them evolve and battle with type advantages, and unleash bombs, fires, and weather disasters.
 
-Currently, two official plugins are available:
+**Live Demo:** https://vbouret.github.io/pokebox/
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+---
 
-## React Compiler
+## Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **All 151 Gen 1 Pokémon:** Searchable & type-filterable Pokédex (`#001 Bulbasaur` – `#151 Mew`) with bundled official pixel sprites (zero external sprite requests).
+- **Type-Advantage Auto-Battles:** Fast chaotic combat using the full Pokémon type chart (`2x` Super Effective, `0.5x` Not Very Effective, `0x` Immune), elemental projectiles, melee lunges, knockback, and floating damage numbers.
+- **Tribes, Villages & Evolution Pods:**
+  - Pokémon of the same primary type form **Tribes** with procedural tribe names (*Pyro Clan*, *Aqua Tribe*, *Volt Guild*, *Draco Reach*, etc.) and crisp double-ring **frontier outlines**.
+  - Tribes found **Villages** and nearby **Sub-village Outposts** (with unique settlement names and dashed tribe roads), build **Spawn Houses** that produce new Pokémon, and construct **Evolution Pods** that evolve unevolved tribe members over time.
+  - Nearby villages and tribes automatically **merge** when their territories overlap.
+- **Procedural Worlds & Biome Brushes:**
+  - 4 world presets: **Archipelago**, **Continents**, **Pangaea**, and **Volcanic Ring**.
+  - Paintable biomes: **Ocean**, **Shallows**, **Desert**, **Plains**, **Forest**, **Swamp**, **Tundra**, **Volcano**, and **Mountain** (with shoreline foam, wildflowers, shadowed trees, and snow-capped ridges).
+  - Only **Water-type Pokémon** can cross water tiles.
+- **God Powers & Disasters:**
+  - **Explosives:** TNT, living **Voltorb** & **Electrode** bombs, **Meteor**, and **Nuke**.
+  - **Elements & Weather:** Spreading **Fire**, **Rain** (extinguishes fire, cools lava, heals Water types), **Lightning** (supercharges Electric types), **Blizzard**, **Lava**, and **Acid**.
+- **Unit Inspector:** Click/tap any Pokémon to inspect its sprite, types, tribe, HP, ATK, SPD, and KOs, and trigger **Heal**, **Boost**, **Enrage**, or **Smite**.
 
-## Expanding the Oxlint configuration
+---
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+## Controls
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+| Platform | Use Tool | Pan Camera | Zoom | Pause |
+| :--- | :--- | :--- | :--- | :--- |
+| **Desktop / Mouse** | Left-click / drag | Right-drag, Middle-drag, `Shift` + drag, or `WASD` / Arrows | — | `Space` |
+| **Trackpad** | Click / drag | Two-finger scroll | Pinch to zoom | `Space` |
+| **iPad / Touch** | 1-finger tap / drag | 2-finger drag | 2-finger pinch | Top bar button |
+
+---
+
+## Local Development
+
+```bash
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Build for production:
+
+```bash
+npm run build
+```
+
+---
+
+## Tech Stack
+
+- **Vite + React + TypeScript**
+- **HTML5 Canvas** 2D pixel-art renderer & 60fps simulation engine
+- **GitHub Actions + GitHub Pages** for automated deployment via [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)
