@@ -31,35 +31,38 @@ import {
   WORLD_ROWS,
 } from './engine/worldGen';
 
-const STARTER_IDS = [6, 9, 3, 25, 94, 149, 130, 59, 65, 68, 143, 131, 38, 123, 145, 146, 144];
+const STARTER_IDS = [1, 4, 7, 25, 92, 147, 133, 58, 63, 66, 74, 129];
 
 import { POKEMON_BY_ID } from './data/pokemonGen1';
 
 function seedInitialBattles(world: WorldState): void {
   const worldW = world.cols * world.tileSize;
   const worldH = world.rows * world.tileSize;
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 12; i++) {
     const id = STARTER_IDS[i % STARTER_IDS.length];
     const spec = POKEMON_BY_ID[id];
     const isWater = spec?.types.includes('water');
-    let x = worldW * (0.2 + Math.random() * 0.6);
-    let y = worldH * (0.2 + Math.random() * 0.6);
+    let cx = worldW * (0.2 + Math.random() * 0.6);
+    let cy = worldH * (0.2 + Math.random() * 0.6);
 
     if (!isWater) {
       for (let attempt = 0; attempt < 25; attempt++) {
-        const cx = worldW * (0.15 + Math.random() * 0.7);
-        const cy = worldH * (0.15 + Math.random() * 0.7);
-        const gx = Math.floor(cx / world.tileSize);
-        const gy = Math.floor(cy / world.tileSize);
+        const tx = worldW * (0.15 + Math.random() * 0.7);
+        const ty = worldH * (0.15 + Math.random() * 0.7);
+        const gx = Math.floor(tx / world.tileSize);
+        const gy = Math.floor(ty / world.tileSize);
         const t = world.tiles[gy * world.cols + gx];
         if (t !== 'deep_water' && t !== 'shallow_water' && t !== 'lava') {
-          x = cx;
-          y = cy;
+          cx = tx;
+          cy = ty;
           break;
         }
       }
     }
-    spawnPokemon(world, id, x, y);
+    // Spawn 2-3 members of the same tribe together so villages & pods form quickly
+    for (let k = 0; k < 2; k++) {
+      spawnPokemon(world, id, cx + (Math.random() - 0.5) * 24, cy + (Math.random() - 0.5) * 24);
+    }
   }
 }
 
@@ -75,7 +78,7 @@ export function App() {
   const cameraRef = useRef<Camera>({
     x: (WORLD_COLS * TILE_SIZE) / 2,
     y: (WORLD_ROWS * TILE_SIZE) / 2,
-    zoom: 1.0,
+    zoom: 0.72,
   });
 
   const [paused, setPaused] = useState(false);
@@ -92,6 +95,8 @@ export function App() {
     population: 24,
     totalKOs: 0,
     activeFires: 0,
+    villages: 0,
+    structures: 0,
     elapsedTime: 0,
   });
 
@@ -296,6 +301,8 @@ export function App() {
             population: world.creatures.length,
             totalKOs: world.totalKOs,
             activeFires: getActiveFireCount(world),
+            villages: world.villages.length,
+            structures: world.structures.length,
             elapsedTime: world.elapsedTime,
           });
           if (selectedUidRef.current !== null) {
@@ -328,13 +335,15 @@ export function App() {
     cameraRef.current = {
       x: (WORLD_COLS * TILE_SIZE) / 2,
       y: (WORLD_ROWS * TILE_SIZE) / 2,
-      zoom: 1.0,
+      zoom: 0.72,
     };
   };
 
   const handleClearCreatures = () => {
     if (!worldRef.current) return;
     worldRef.current.creatures = [];
+    worldRef.current.villages = [];
+    worldRef.current.structures = [];
     worldRef.current.projectiles = [];
     setSelectedUid(null);
     setInspectedCreature(null);

@@ -266,6 +266,93 @@ export function renderWorld(
     }
   }
 
+  // 3.5. Draw Tribe Village Territories & Banners
+  for (const v of world.villages) {
+    ctx.save();
+    ctx.strokeStyle = v.color;
+    ctx.globalAlpha = 0.28;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.arc(v.x, v.y, v.radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = v.color;
+    ctx.globalAlpha = 0.06;
+    ctx.fill();
+    ctx.restore();
+
+    // Tribe name banner
+    ctx.font = 'bold 9px sans-serif';
+    ctx.textAlign = 'center';
+    const labelW = ctx.measureText(v.tribeName).width + 10;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.fillRect(v.x - labelW / 2, v.y - v.radius - 13, labelW, 12);
+    ctx.strokeStyle = v.color;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(v.x - labelW / 2, v.y - v.radius - 13, labelW, 12);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(v.tribeName, v.x, v.y - v.radius - 4);
+  }
+
+  // 3.6. Draw Houses & Evolution Pods
+  for (const s of world.structures) {
+    if (s.kind === 'house') {
+      // Shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(s.x - 8, s.y + 5, 16, 4);
+      // Walls
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(s.x - 7, s.y - 3, 14, 10);
+      // Tribe-colored roof
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.moveTo(s.x - 9, s.y - 3);
+      ctx.lineTo(s.x, s.y - 11);
+      ctx.lineTo(s.x + 9, s.y - 3);
+      ctx.closePath();
+      ctx.fill();
+      // Door & warm window
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(s.x - 2, s.y + 1, 4, 6);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(s.x + 3, s.y - 1, 2, 2);
+    } else {
+      // Evolution Pod
+      const pulse = 0.65 + 0.35 * Math.sin(time * 5);
+      // Base platform
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(s.x - 8, s.y + 3, 16, 5);
+      // Glowing glass capsule
+      ctx.fillStyle = s.occupantUid !== null ? `rgba(56, 189, 248, ${0.55 + pulse * 0.35})` : 'rgba(56, 189, 248, 0.32)';
+      ctx.fillRect(s.x - 6, s.y - 10, 12, 13);
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(s.x - 6, s.y - 10, 12, 13);
+      // Top cap
+      ctx.fillStyle = s.color;
+      ctx.fillRect(s.x - 7, s.y - 12, 14, 3);
+
+      // Evolution progress bar
+      if (s.occupantUid !== null && s.duration > 0) {
+        const pct = Math.min(1, s.progress / s.duration);
+        ctx.fillStyle = 'rgba(0,0,0,0.8)';
+        ctx.fillRect(s.x - 9, s.y - 17, 18, 3);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(s.x - 9, s.y - 17, 18 * pct, 3);
+      }
+    }
+
+    // Structure HP bar if damaged
+    if (s.hp < s.maxHp) {
+      const ratio = Math.max(0, s.hp / s.maxHp);
+      ctx.fillStyle = 'rgba(0,0,0,0.75)';
+      ctx.fillRect(s.x - 8, s.y + 10, 16, 2.5);
+      ctx.fillStyle = ratio > 0.5 ? '#22c55e' : '#ef4444';
+      ctx.fillRect(s.x - 8, s.y + 10, 16 * ratio, 2.5);
+    }
+  }
+
   // 4. Draw bombs
   for (const b of world.bombs) {
     if (b.kind === 'meteor' || b.kind === 'nuke') {

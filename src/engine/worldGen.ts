@@ -2,8 +2,8 @@ import type { TileType, WorldPreset, WorldState } from './types';
 import { POKEMON_GEN1 } from '../data/pokemonGen1';
 import type { PokemonType } from '../data/typeChart';
 
-export const WORLD_COLS = 120;
-export const WORLD_ROWS = 80;
+export const WORLD_COLS = 180;
+export const WORLD_ROWS = 120;
 export const TILE_SIZE = 12;
 
 // Simple deterministic 2D value noise with smooth interpolation
@@ -93,25 +93,25 @@ export function createWorld(preset: WorldPreset = 'archipelago', seed = Math.flo
       const t = tempNoise.fbm(x * 0.045, y * 0.045, 3);
 
       if (preset === 'archipelago') {
-        e = e - dist * 0.38 + 0.12;
+        e = e - dist * 0.28 + 0.16;
       } else if (preset === 'continents') {
         const ridge = Math.abs(nx) * 1.3;
-        e = e + (ridge > 0.18 ? 0.14 : -0.22) - dist * 0.25;
+        e = e + (ridge > 0.18 ? 0.16 : -0.14) - dist * 0.2;
       } else if (preset === 'pangaea') {
-        e = e + 0.25 - dist * 0.65;
+        e = e + 0.32 - dist * 0.52;
       } else if (preset === 'volcanic_ring') {
         const ring = Math.abs(dist - 0.45);
-        e = e + (0.28 - ring * 0.9);
+        e = e + (0.32 - ring * 0.8);
       }
 
       let tile: TileType;
-      if (e < 0.36) {
+      if (e < 0.24) {
         tile = 'deep_water';
-      } else if (e < 0.43) {
+      } else if (e < 0.30) {
         tile = 'shallow_water';
-      } else if (e < 0.48) {
+      } else if (e < 0.35) {
         tile = 'sand';
-      } else if (e > 0.78) {
+      } else if (e > 0.76) {
         if (preset === 'volcanic_ring' && dist < 0.25) {
           tile = 'lava';
         } else if (t > 0.62) {
@@ -176,6 +176,8 @@ export function createWorld(preset: WorldPreset = 'archipelago', seed = Math.flo
     treeMask,
     fireGrid,
     creatures: [],
+    villages: [],
+    structures: [],
     projectiles: [],
     bombs: [],
     particles: [],

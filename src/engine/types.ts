@@ -54,6 +54,9 @@ export interface Creature {
   speciesId: number;
   name: string;
   types: PokemonType[];
+  tribeType: PokemonType;
+  tribeName: string;
+  villageId: number | null;
   x: number;
   y: number;
   vx: number;
@@ -74,6 +77,36 @@ export interface Creature {
   isLegendary: boolean;
 }
 
+export interface Village {
+  id: number;
+  type: PokemonType;
+  tribeName: string;
+  color: string;
+  x: number;
+  y: number;
+  radius: number;
+  houseTimer: number;
+  podTimer: number;
+}
+
+export interface Structure {
+  id: number;
+  kind: 'house' | 'evo_pod';
+  villageId: number;
+  type: PokemonType;
+  color: string;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  spawnSpeciesId: number;
+  spawnTimer: number;
+  // Evolution pod fields
+  occupantUid: number | null;
+  progress: number;
+  duration: number;
+}
+
 export interface Projectile {
   id: number;
   x: number;
@@ -81,7 +114,7 @@ export interface Projectile {
   vx: number;
   vy: number;
   ownerUid: number;
-  ownerSpeciesId: number;
+  ownerType: PokemonType;
   type: PokemonType;
   damage: number;
   life: number;
@@ -141,6 +174,8 @@ export interface WorldState {
   treeMask: Uint8Array; // 1 if decorative tree/cactus/crystal/boulder exists
   fireGrid: Float32Array; // > 0 means burning
   creatures: Creature[];
+  villages: Village[];
+  structures: Structure[];
   projectiles: Projectile[];
   bombs: Bomb[];
   particles: Particle[];
@@ -158,5 +193,7 @@ export interface SimulationStats {
   population: number;
   totalKOs: number;
   activeFires: number;
+  villages: number;
+  structures: number;
   elapsedTime: number;
 }

@@ -57,6 +57,7 @@ export function InspectorPanel({
               {t.toUpperCase()}
             </span>
           ))}
+          <span className="tribe-badge">{creature.tribeName}</span>
         </div>
 
         <div className="hp-section">

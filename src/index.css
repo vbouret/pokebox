@@ -202,6 +202,7 @@ body,
 }
 
 .text-sky { color: #38bdf8; }
+.text-emerald { color: #34d399; }
 .text-rose { color: #fb7185; }
 .text-amber { color: #fbbf24; }
 
@@ -411,6 +412,16 @@ body,
   padding: 2px 8px;
   border-radius: 999px;
   color: #0f172a;
+}
+
+.tribe-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2);
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.35);
 }
 
 .hp-section {

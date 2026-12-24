@@ -1,10 +1,32 @@
 import { POKEMON_BY_ID, POKEMON_GEN1 } from '../data/pokemonGen1';
-import { getTypeEffectiveness, TYPE_COLORS } from '../data/typeChart';
-import type { Bomb, Creature, TileType, WorldState } from './types';
+import { getTypeEffectiveness, TYPE_COLORS, type PokemonType } from '../data/typeChart';
+import type { Bomb, Creature, Structure, TileType, Village, WorldState } from './types';
 import { getNativeSpeciesForTile } from './worldGen';
 
 const MAX_PARTICLES = 900;
 const MAX_CREATURES = 450;
+const MAX_VILLAGES = 24;
+
+export const TRIBE_NAMES: Record<PokemonType, string> = {
+  normal: 'Nomad Folk',
+  fire: 'Pyro Clan',
+  water: 'Aqua Tribe',
+  grass: 'Verdant Grove',
+  electric: 'Volt Guild',
+  ice: 'Frost Kin',
+  fighting: 'Iron Fist',
+  poison: 'Venom Sect',
+  ground: 'Terra Clan',
+  flying: 'Sky Flock',
+  psychic: 'Psyche Order',
+  bug: 'Hive Swarm',
+  rock: 'Stone Bastion',
+  ghost: 'Shadow Coven',
+  dragon: 'Draco Reach',
+  dark: 'Dusk Pack',
+  steel: 'Forge Guild',
+  fairy: 'Fae Circle',
+};
 
 export function spawnPokemon(
   world: WorldState,
@@ -20,12 +42,16 @@ export function spawnPokemon(
   const worldH = world.rows * world.tileSize;
   const x = Math.max(8, Math.min(worldW - 8, wx));
   const y = Math.max(8, Math.min(worldH - 8, wy));
+  const tribeType = spec.types[0];
 
   const c: Creature = {
     uid: world.nextUid++,
     speciesId: spec.id,
     name: spec.name,
     types: spec.types,
+    tribeType,
+    tribeName: TRIBE_NAMES[tribeType],
+    villageId: null,
     x,
     y,
     vx: 0,
@@ -47,7 +73,7 @@ export function spawnPokemon(
   };
 
   world.creatures.push(c);
-  spawnBurst(world, x, y, TYPE_COLORS[spec.types[0]], 6, 40);
+  spawnBurst(world, x, y, TYPE_COLORS[tribeType], 6, 40);
   return c;
 }
 
@@ -415,6 +441,19 @@ function detonateBomb(world: WorldState, b: Bomb): void {
       c.vy += ny * kb;
     }
   }
+
+  for (let i = world.structures.length - 1; i >= 0; i--) {
+    const s = world.structures[i];
+    const d = Math.hypot(s.x - b.x, s.y - b.y);
+    if (d <= worldRadius * 1.15) {
+      const falloff = 1 - d / (worldRadius * 1.2);
+      s.hp -= Math.max(25, Math.round(baseDmg * falloff));
+      if (s.hp <= 0) {
+        spawnBurst(world, s.x, s.y, s.color, 12, 85);
+        world.structures.splice(i, 1);
+      }
+    }
+  }
 }
 
 export function stepWorld(world: WorldState, dt: number): void {
@@ -511,10 +550,13 @@ export function stepWorld(world: WorldState, dt: number): void {
   // 3. Fire spread & tile decay
   stepFire(world, dt);
 
-  // 4. Update creatures (AI + physics + combat)
+  // 4. Tribes, villages, houses & evolution pods
+  stepVillagesAndStructures(world, dt);
+
+  // 5. Update creatures (AI + physics + combat)
   stepCreatures(world, dt);
 
-  // 5. Update projectiles
+  // 6. Update projectiles
   stepProjectiles(world, dt);
 
   // 6. Update particles
@@ -606,6 +648,275 @@ function stepFire(world: WorldState, dt: number): void {
   }
 }
 
+function isBuildableTile(tile: TileType, type: PokemonType): boolean {
+  if (tile === 'lava' || tile === 'acid' || tile === 'mountain') return false;
+  if (tile === 'deep_water') return false;
+  if (tile === 'shallow_water') return type === 'water';
+  return true;
+}
+
+function evolveCreature(world: WorldState, c: Creature, nextSpeciesId: number): void {
+  const nextSpec = POKEMON_BY_ID[nextSpeciesId];
+  if (!nextSpec) return;
+  const hpRatio = c.maxHp > 0 ? c.hp / c.maxHp : 1;
+  c.speciesId = nextSpec.id;
+  c.name = nextSpec.name;
+  c.types = nextSpec.types;
+  c.maxHp = Math.max(c.maxHp + 35, nextSpec.hp);
+  c.hp = Math.min(c.maxHp, Math.max(c.maxHp * hpRatio, c.maxHp * 0.85));
+  c.atk = Math.max(c.atk + 6, nextSpec.atk);
+  c.spd = Math.max(c.spd, nextSpec.spd);
+  c.level += 5;
+  c.hitFlash = 1;
+  spawnBurst(world, c.x, c.y, '#facc15', 16, 105);
+  spawnBurst(world, c.x, c.y, TYPE_COLORS[c.tribeType], 10, 80);
+  addFloatingText(world, c.x, c.y - 16, `${nextSpec.name}!`, '#facc15');
+}
+
+function stepVillagesAndStructures(world: WorldState, dt: number): void {
+  const worldW = world.cols * world.tileSize;
+  const worldH = world.rows * world.tileSize;
+
+  // 1. Found new villages when un-villaged Pokémon of a tribe gather on buildable land
+  if (world.villages.length < MAX_VILLAGES) {
+    for (const c of world.creatures) {
+      if (c.hp <= 0 || c.age < 1.5) continue;
+      const gx = Math.max(0, Math.min(world.cols - 1, Math.floor(c.x / world.tileSize)));
+      const gy = Math.max(0, Math.min(world.rows - 1, Math.floor(c.y / world.tileSize)));
+      const tile = world.tiles[gy * world.cols + gx];
+      if (!isBuildableTile(tile, c.tribeType)) continue;
+
+      const hasNearbySameTribeVillage = world.villages.some(
+        (v) => v.type === c.tribeType && Math.hypot(v.x - c.x, v.y - c.y) < 190
+      );
+      if (hasNearbySameTribeVillage) continue;
+
+      const tooCloseToAnyVillage = world.villages.some(
+        (v) => Math.hypot(v.x - c.x, v.y - c.y) < 110
+      );
+      if (tooCloseToAnyVillage) continue;
+
+      // Require at least 1 ally nearby OR older lone pioneer
+      const hasAlly = world.creatures.some(
+        (o) => o.uid !== c.uid && o.tribeType === c.tribeType && Math.hypot(o.x - c.x, o.y - c.y) < 120
+      );
+      if (!hasAlly && c.age < 6) continue;
+
+      const vId = world.nextUid++;
+      const color = TYPE_COLORS[c.tribeType];
+      const village: Village = {
+        id: vId,
+        type: c.tribeType,
+        tribeName: c.tribeName,
+        color,
+        x: c.x,
+        y: c.y,
+        radius: 68,
+        houseTimer: 9 + Math.random() * 4,
+        podTimer: 10 + Math.random() * 5,
+      };
+      world.villages.push(village);
+      c.villageId = vId;
+
+      // Build initial House
+      world.structures.push({
+        id: world.nextUid++,
+        kind: 'house',
+        villageId: vId,
+        type: c.tribeType,
+        color,
+        x: c.x + (Math.random() - 0.5) * 20,
+        y: c.y + (Math.random() - 0.5) * 20,
+        hp: 160,
+        maxHp: 160,
+        spawnSpeciesId: c.speciesId,
+        spawnTimer: 6 + Math.random() * 3,
+        occupantUid: null,
+        progress: 0,
+        duration: 0,
+      });
+
+      addFloatingText(world, c.x, c.y - 16, `${c.tribeName}!`, color);
+      spawnBurst(world, c.x, c.y, color, 12, 70);
+      break; // At most 1 new village per tick
+    }
+  }
+
+  // 2. Grow villages (build Houses & Evolution Pods) & prune empty destroyed villages
+  for (let i = world.villages.length - 1; i >= 0; i--) {
+    const v = world.villages[i];
+    const villageStructures = world.structures.filter((s) => s.villageId === v.id);
+    const nearbyAllies = world.creatures.filter(
+      (c) => c.tribeType === v.type && Math.hypot(c.x - v.x, c.y - v.y) < v.radius + 70
+    );
+
+    if (villageStructures.length === 0 && nearbyAllies.length === 0) {
+      world.villages.splice(i, 1);
+      continue;
+    }
+
+    const houses = villageStructures.filter((s) => s.kind === 'house');
+    const pods = villageStructures.filter((s) => s.kind === 'evo_pod');
+    v.radius = Math.min(105, 58 + villageStructures.length * 8);
+
+    v.houseTimer -= dt;
+    if (v.houseTimer <= 0 && houses.length < 4 && nearbyAllies.length > 0) {
+      v.houseTimer = 11 + Math.random() * 5;
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 18 + Math.random() * (v.radius - 20);
+      const sx = Math.max(16, Math.min(worldW - 16, v.x + Math.cos(ang) * dist));
+      const sy = Math.max(16, Math.min(worldH - 16, v.y + Math.sin(ang) * dist));
+      const gx = Math.floor(sx / world.tileSize);
+      const gy = Math.floor(sy / world.tileSize);
+      const tile = world.tiles[gy * world.cols + gx];
+      if (isBuildableTile(tile, v.type)) {
+        const sampleAlly = nearbyAllies[Math.floor(Math.random() * nearbyAllies.length)];
+        world.structures.push({
+          id: world.nextUid++,
+          kind: 'house',
+          villageId: v.id,
+          type: v.type,
+          color: v.color,
+          x: sx,
+          y: sy,
+          hp: 160,
+          maxHp: 160,
+          spawnSpeciesId: sampleAlly.speciesId,
+          spawnTimer: 7 + Math.random() * 4,
+          occupantUid: null,
+          progress: 0,
+          duration: 0,
+        });
+        spawnBurst(world, sx, sy, v.color, 8, 55);
+      }
+    }
+
+    v.podTimer -= dt;
+    if (v.podTimer <= 0 && pods.length < 2 && nearbyAllies.length > 0) {
+      v.podTimer = 12 + Math.random() * 6;
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 18 + Math.random() * (v.radius - 20);
+      const sx = Math.max(16, Math.min(worldW - 16, v.x + Math.cos(ang) * dist));
+      const sy = Math.max(16, Math.min(worldH - 16, v.y + Math.sin(ang) * dist));
+      const gx = Math.floor(sx / world.tileSize);
+      const gy = Math.floor(sy / world.tileSize);
+      const tile = world.tiles[gy * world.cols + gx];
+      if (isBuildableTile(tile, v.type)) {
+        world.structures.push({
+          id: world.nextUid++,
+          kind: 'evo_pod',
+          villageId: v.id,
+          type: v.type,
+          color: v.color,
+          x: sx,
+          y: sy,
+          hp: 200,
+          maxHp: 200,
+          spawnSpeciesId: 0,
+          spawnTimer: 0,
+          occupantUid: null,
+          progress: 0,
+          duration: 7.0,
+        });
+        spawnBurst(world, sx, sy, '#38bdf8', 10, 65);
+        addFloatingText(world, sx, sy - 12, 'EVO POD!', '#38bdf8');
+      }
+    }
+  }
+
+  // 3. Step Houses (spawn Pokémon) & Evolution Pods (evolve Pokémon after a timer)
+  for (let i = world.structures.length - 1; i >= 0; i--) {
+    const s = world.structures[i];
+    const gx = Math.max(0, Math.min(world.cols - 1, Math.floor(s.x / world.tileSize)));
+    const gy = Math.max(0, Math.min(world.rows - 1, Math.floor(s.y / world.tileSize)));
+    const idx = gy * world.cols + gx;
+    const tile = world.tiles[idx];
+
+    // Environmental damage to structures
+    if (world.fireGrid[idx] > 0 && s.type !== 'fire') s.hp -= 14 * dt;
+    if (tile === 'lava' && s.type !== 'fire') s.hp -= 35 * dt;
+    if (tile === 'acid' && s.type !== 'poison') s.hp -= 24 * dt;
+
+    if (s.hp <= 0) {
+      spawnBurst(world, s.x, s.y, s.color, 10, 75);
+      world.structures.splice(i, 1);
+      continue;
+    }
+
+    if (s.kind === 'house') {
+      s.spawnTimer -= dt;
+      if (s.spawnTimer <= 0) {
+        s.spawnTimer = 9 + Math.random() * 4;
+        if (world.creatures.length < MAX_CREATURES) {
+          const nearbyTribeCount = world.creatures.filter(
+            (c) => c.tribeType === s.type && Math.hypot(c.x - s.x, c.y - s.y) < 110
+          ).length;
+          if (nearbyTribeCount < 12) {
+            const spawned = spawnPokemon(
+              world,
+              s.spawnSpeciesId,
+              s.x + (Math.random() - 0.5) * 18,
+              s.y + (Math.random() - 0.5) * 18
+            );
+            if (spawned) {
+              spawned.villageId = s.villageId;
+            }
+          }
+        }
+      }
+    } else if (s.kind === 'evo_pod') {
+      if (s.occupantUid !== null) {
+        const occ = world.creatures.find((c) => c.uid === s.occupantUid && c.hp > 0);
+        const evos = occ ? POKEMON_BY_ID[occ.speciesId]?.evolvesTo : undefined;
+        if (!occ || !evos || evos.length === 0 || Math.hypot(occ.x - s.x, occ.y - s.y) > 36) {
+          s.occupantUid = null;
+          s.progress = 0;
+        } else {
+          // Hold Pokémon gently near pod & charge evolution
+          occ.vx *= 0.6;
+          occ.vy *= 0.6;
+          occ.x += (s.x - occ.x) * Math.min(1, dt * 4);
+          occ.y += (s.y - occ.y) * Math.min(1, dt * 4);
+          s.progress += dt;
+
+          if (Math.random() < 0.35) {
+            addParticle(world, {
+              x: s.x + (Math.random() - 0.5) * 14,
+              y: s.y + 4,
+              vx: 0,
+              vy: -28 - Math.random() * 18,
+              life: 0.45,
+              maxLife: 0.45,
+              size: 2.5,
+              color: '#38bdf8',
+              alpha: 0.9,
+            });
+          }
+
+          if (s.progress >= s.duration) {
+            const nextId = evos[Math.floor(Math.random() * evos.length)];
+            evolveCreature(world, occ, nextId);
+            s.occupantUid = null;
+            s.progress = 0;
+          }
+        }
+      } else {
+        // Look for an evolvable same-tribe Pokémon within range
+        for (const c of world.creatures) {
+          if (c.hp <= 0 || c.tribeType !== s.type) continue;
+          const evos = POKEMON_BY_ID[c.speciesId]?.evolvesTo;
+          if (!evos || evos.length === 0) continue;
+          if (Math.hypot(c.x - s.x, c.y - s.y) <= 24) {
+            s.occupantUid = c.uid;
+            s.progress = 0;
+            break;
+          }
+        }
+      }
+    }
+  }
+}
+
 function canCrossTile(c: Creature, tile: TileType): boolean {
   if (tile === 'deep_water' || tile === 'shallow_water') {
     return c.types.includes('water');
@@ -647,18 +958,49 @@ function stepCreatures(world: WorldState, dt: number): void {
       continue;
     }
 
-    // Target acquisition: find nearest rival (different species, or any if enraged)
+    // Target acquisition: find nearest rival tribe Pokémon (or any if enraged)
     let target: Creature | null = null;
     let bestDist = 185;
     for (let j = 0; j < creatures.length; j++) {
       if (i === j) continue;
       const other = creatures[j];
       if (other.hp <= 0) continue;
-      if (!c.enraged && other.speciesId === c.speciesId) continue;
+      if (!c.enraged && other.tribeType === c.tribeType) continue;
       const d = Math.hypot(other.x - c.x, other.y - c.y);
       if (d < bestDist) {
         bestDist = d;
         target = other;
+      }
+    }
+
+    // If no rival Pokémon nearby, check for enemy structures or an empty friendly Evolution Pod
+    let targetStruct: Structure | null = null;
+    let seekPod: Structure | null = null;
+    if (!target) {
+      let bestStructDist = 150;
+      for (const s of world.structures) {
+        if (s.type !== c.tribeType) {
+          const d = Math.hypot(s.x - c.x, s.y - c.y);
+          if (d < bestStructDist) {
+            bestStructDist = d;
+            targetStruct = s;
+          }
+        }
+      }
+      if (!targetStruct) {
+        const canEvolve = Boolean(POKEMON_BY_ID[c.speciesId]?.evolvesTo?.length);
+        if (canEvolve) {
+          let bestPodDist = 115;
+          for (const s of world.structures) {
+            if (s.kind === 'evo_pod' && s.type === c.tribeType && s.occupantUid === null) {
+              const d = Math.hypot(s.x - c.x, s.y - c.y);
+              if (d < bestPodDist) {
+                bestPodDist = d;
+                seekPod = s;
+              }
+            }
+          }
+        }
       }
     }
 
@@ -695,6 +1037,32 @@ function stepCreatures(world: WorldState, dt: number): void {
           performAttack(world, c, target, isRanged);
         }
       }
+    } else if (targetStruct) {
+      c.targetUid = null;
+      const dx = targetStruct.x - c.x;
+      const dy = targetStruct.y - c.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 22) {
+        const nx = dx / (dist || 1);
+        const ny = dy / (dist || 1);
+        c.vx += (nx * baseSpeed - c.vx) * Math.min(1, dt * 5);
+        c.vy += (ny * baseSpeed - c.vy) * Math.min(1, dt * 5);
+      } else {
+        c.vx *= 0.8;
+        c.vy *= 0.8;
+        if (c.attackCooldown <= 0) {
+          c.attackCooldown = 0.7;
+          targetStruct.hp -= c.atk;
+          spawnBurst(world, targetStruct.x, targetStruct.y, TYPE_COLORS[c.tribeType], 4, 55);
+        }
+      }
+    } else if (seekPod) {
+      c.targetUid = null;
+      const dx = seekPod.x - c.x;
+      const dy = seekPod.y - c.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      c.vx += ((dx / dist) * baseSpeed * 0.85 - c.vx) * Math.min(1, dt * 4);
+      c.vy += ((dy / dist) * baseSpeed * 0.85 - c.vy) * Math.min(1, dt * 4);
     } else {
       c.targetUid = null;
       c.wanderAngle += (Math.random() - 0.5) * dt * 4;
@@ -801,7 +1169,7 @@ function performAttack(
       vx: (dx / dist) * speed,
       vy: (dy / dist) * speed,
       ownerUid: attacker.uid,
-      ownerSpeciesId: attacker.speciesId,
+      ownerType: attacker.tribeType,
       type: atkType,
       damage: attacker.atk,
       life: 0.75,
@@ -836,7 +1204,7 @@ function stepProjectiles(world: WorldState, dt: number): void {
     let hit = false;
     for (const c of world.creatures) {
       if (c.uid === p.ownerUid || c.hp <= 0) continue;
-      if (c.speciesId === p.ownerSpeciesId && !c.enraged) continue;
+      if (c.tribeType === p.ownerType && !c.enraged) continue;
       if (Math.hypot(c.x - p.x, c.y - p.y) <= 11 + p.radius) {
         const mult = getTypeEffectiveness(p.type, c.types);
         const dmg = Math.max(1, Math.round(p.damage * mult * (0.85 + Math.random() * 0.3)));

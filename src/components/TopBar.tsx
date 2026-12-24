@@ -1,4 +1,4 @@
-import { Flame, Pause, Play, RefreshCw, Skull, Sparkles, Trash2, Users } from 'lucide-react';
+import { Flame, Home, Pause, Play, RefreshCw, Skull, Sparkles, Trash2, Users } from 'lucide-react';
 import type { SimulationStats, WorldPreset } from '../engine/types';
 
 interface TopBarProps {
@@ -106,6 +106,10 @@ export function TopBar({
         <div className="stat-pill" title="Active Pokémon">
           <Users size={14} className="text-sky" />
           <span>{stats.population}</span>
+        </div>
+        <div className="stat-pill" title="Tribe Villages">
+          <Home size={14} className="text-emerald" />
+          <span>{stats.villages}</span>
         </div>
         <div className="stat-pill" title="Total KOs">
           <Skull size={14} className="text-rose" />
