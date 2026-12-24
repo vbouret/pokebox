@@ -28,6 +28,83 @@ export const TRIBE_NAMES: Record<PokemonType, string> = {
   fairy: 'Fae Circle',
 };
 
+const TRIBE_NAME_POOLS: Record<PokemonType, string[]> = {
+  normal: ['Nomad Folk', 'Wander Kin', 'Hearth Pact', 'Meadow Clan', 'Starling Band'],
+  fire: ['Pyro Clan', 'Ember Order', 'Cinder Kin', 'Blaze Pact', 'Inferno Guard'],
+  water: ['Aqua Tribe', 'Tide Wardens', 'Coral Pact', 'Surge Clan', 'Abyssal Kin'],
+  grass: ['Verdant Grove', 'Petal Clan', 'Root Wardens', 'Bramble Kin', 'Canopy Pact'],
+  electric: ['Volt Guild', 'Spark Legion', 'Thunder Kin', 'Dynamo Clan', 'Storm Pact'],
+  ice: ['Frost Kin', 'Glacier Pact', 'Rime Wardens', 'Blizzard Clan', 'Aurora Order'],
+  fighting: ['Iron Fist', 'Dojo Clan', 'Valor Pact', 'Titan Guard', 'Brawler Kin'],
+  poison: ['Venom Sect', 'Blight Clan', 'Toxin Guild', 'Mire Coven', 'Spore Pact'],
+  ground: ['Terra Clan', 'Dune Wardens', 'Quake Kin', 'Canyon Pact', 'Silt Order'],
+  flying: ['Sky Flock', 'Gale Wing', 'Talon Clan', 'Cloud Pact', 'Zephyr Kin'],
+  psychic: ['Psyche Order', 'Astral Guild', 'Mind Coven', 'Oracle Pact', 'Zenith Clan'],
+  bug: ['Hive Swarm', 'Chitin Clan', 'Silk Guild', 'Mantis Pact', 'Nectar Kin'],
+  rock: ['Stone Bastion', 'Granite Clan', 'Crag Wardens', 'Ore Pact', 'Boulder Kin'],
+  ghost: ['Shadow Coven', 'Wraith Pact', 'Gloom Clan', 'Phantom Kin', 'Dusk Order'],
+  dragon: ['Draco Reach', 'Wyrm Clan', 'Scale Order', 'Fang Pact', 'Elder Kin'],
+  dark: ['Dusk Pack', 'Night Clan', 'Eclipse Pact', 'Umbra Guild', 'Shadow Kin'],
+  steel: ['Forge Guild', 'Anvil Clan', 'Alloy Pact', 'Chrome Guard', 'Gear Kin'],
+  fairy: ['Fae Circle', 'Pixie Grove', 'Starlight Pact', 'Charm Clan', 'Moon Kin'],
+};
+
+const SUBVILLAGE_PREFIXES: Record<PokemonType, string[]> = {
+  normal: ['Oak', 'Meadow', 'Hearth', 'Clover', 'Pebble'],
+  fire: ['Ember', 'Cinder', 'Ash', 'Flare', 'Magma'],
+  water: ['Tide', 'Coral', 'Pearl', 'Brine', 'Spray'],
+  grass: ['Leaf', 'Moss', 'Vine', 'Sprout', 'Bramble'],
+  electric: ['Spark', 'Volt', 'Arc', 'Static', 'Surge'],
+  ice: ['Frost', 'Rime', 'Glacier', 'Snow', 'Chill'],
+  fighting: ['Iron', 'Strike', 'Valor', 'Fist', 'Arena'],
+  poison: ['Venom', 'Mire', 'Blight', 'Sludge', 'Spore'],
+  ground: ['Dune', 'Clay', 'Canyon', 'Quake', 'Sand'],
+  flying: ['Gale', 'Wing', 'Cloud', 'Perch', 'Breeze'],
+  psychic: ['Astral', 'Rune', 'Mind', 'Mirage', 'Psy'],
+  bug: ['Hive', 'Silk', 'Amber', 'Nectar', 'Chitin'],
+  rock: ['Crag', 'Granite', 'Ore', 'Slate', 'Basalt'],
+  ghost: ['Mist', 'Crypt', 'Wraith', 'Gloom', 'Haunt'],
+  dragon: ['Drake', 'Wyrm', 'Scale', 'Fang', 'Claw'],
+  dark: ['Dusk', 'Umbra', 'Night', 'Shade', 'Obsidian'],
+  steel: ['Forge', 'Anvil', 'Gear', 'Alloy', 'Bolt'],
+  fairy: ['Pixie', 'Moon', 'Star', 'Dew', 'Glimmer'],
+};
+
+const SUBVILLAGE_SUFFIXES = [
+  'haven',
+  'watch',
+  'hold',
+  'vale',
+  'camp',
+  'ridge',
+  'hollow',
+  'crest',
+  'spire',
+  'stead',
+];
+
+function generateTribeName(type: PokemonType, world: WorldState): string {
+  const pool = TRIBE_NAME_POOLS[type] || [TRIBE_NAMES[type]];
+  const used = new Set(world.villages.map((v) => v.tribeName));
+  const available = pool.filter((n) => !used.has(n));
+  const pickFrom = available.length > 0 ? available : pool;
+  return pickFrom[Math.floor(Math.random() * pickFrom.length)];
+}
+
+function generateSubvillageName(type: PokemonType, world: WorldState): string {
+  const prefixes = SUBVILLAGE_PREFIXES[type] || ['Outpost'];
+  const used = new Set(world.villages.map((v) => v.tribeName));
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const pre = prefixes[Math.floor(Math.random() * prefixes.length)];
+    const suf = SUBVILLAGE_SUFFIXES[Math.floor(Math.random() * SUBVILLAGE_SUFFIXES.length)];
+    const name = `${pre}${suf}`;
+    if (!used.has(name)) return name;
+  }
+  const pre = prefixes[Math.floor(Math.random() * prefixes.length)];
+  const suf = SUBVILLAGE_SUFFIXES[Math.floor(Math.random() * SUBVILLAGE_SUFFIXES.length)];
+  return `${pre}${suf}`;
+}
+
 export function spawnPokemon(
   world: WorldState,
   speciesId: number,
@@ -704,16 +781,20 @@ function stepVillagesAndStructures(world: WorldState, dt: number): void {
 
       const vId = world.nextUid++;
       const color = TYPE_COLORS[c.tribeType];
+      const tribeName = generateTribeName(c.tribeType, world);
+      c.tribeName = tribeName;
       const village: Village = {
         id: vId,
+        parentVillageId: null,
         type: c.tribeType,
-        tribeName: c.tribeName,
+        tribeName,
         color,
         x: c.x,
         y: c.y,
         radius: 68,
         houseTimer: 9 + Math.random() * 4,
         podTimer: 10 + Math.random() * 5,
+        subvillageTimer: 12 + Math.random() * 6,
       };
       world.villages.push(village);
       c.villageId = vId;
@@ -742,6 +823,72 @@ function stepVillagesAndStructures(world: WorldState, dt: number): void {
     }
   }
 
+  // 1.5. Merge nearby villages & tribes when their territories are close/overlapping
+  for (let i = 0; i < world.villages.length; i++) {
+    let mergedThisTick = false;
+    for (let j = i + 1; j < world.villages.length; j++) {
+      const a = world.villages[i];
+      const b = world.villages[j];
+      // Don't merge a sub-village with its own parent or sibling sub-villages
+      if (
+        a.parentVillageId === b.id ||
+        b.parentVillageId === a.id ||
+        (a.parentVillageId !== null && a.parentVillageId === b.parentVillageId)
+      ) {
+        continue;
+      }
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      const sameTribe = a.type === b.type;
+      const mergeDist = sameTribe
+        ? (a.radius + b.radius) * 0.9
+        : (a.radius + b.radius) * 0.72;
+
+      if (dist < mergeDist) {
+        const aCount = world.structures.filter((s) => s.villageId === a.id).length;
+        const bCount = world.structures.filter((s) => s.villageId === b.id).length;
+        const keeper = aCount >= bCount ? a : b;
+        const absorbed = keeper === a ? b : a;
+        const absorbedIdx = keeper === a ? j : i;
+
+        keeper.x = keeper.x * 0.65 + absorbed.x * 0.35;
+        keeper.y = keeper.y * 0.65 + absorbed.y * 0.35;
+        keeper.radius = Math.min(135, Math.max(keeper.radius, absorbed.radius) + 12);
+
+        for (const s of world.structures) {
+          if (s.villageId === absorbed.id) {
+            s.villageId = keeper.id;
+            s.type = keeper.type;
+            s.color = keeper.color;
+          }
+        }
+        for (const c of world.creatures) {
+          if (
+            c.villageId === absorbed.id ||
+            (c.tribeType === absorbed.type &&
+              Math.hypot(c.x - absorbed.x, c.y - absorbed.y) <= absorbed.radius + 45)
+          ) {
+            c.villageId = keeper.id;
+            c.tribeType = keeper.type;
+            c.tribeName = keeper.tribeName;
+          }
+        }
+
+        world.villages.splice(absorbedIdx, 1);
+        addFloatingText(
+          world,
+          keeper.x,
+          keeper.y - 18,
+          sameTribe ? 'VILLAGES MERGED!' : 'TRIBES MERGED!',
+          '#facc15'
+        );
+        spawnBurst(world, keeper.x, keeper.y, '#facc15', 14, 85);
+        mergedThisTick = true;
+        break;
+      }
+    }
+    if (mergedThisTick) break;
+  }
+
   // 2. Grow villages (build Houses & Evolution Pods) & prune empty destroyed villages
   for (let i = world.villages.length - 1; i >= 0; i--) {
     const v = world.villages[i];
@@ -757,10 +904,10 @@ function stepVillagesAndStructures(world: WorldState, dt: number): void {
 
     const houses = villageStructures.filter((s) => s.kind === 'house');
     const pods = villageStructures.filter((s) => s.kind === 'evo_pod');
-    v.radius = Math.min(105, 58 + villageStructures.length * 8);
+    v.radius = Math.min(135, 58 + villageStructures.length * 9);
 
     v.houseTimer -= dt;
-    if (v.houseTimer <= 0 && houses.length < 4 && nearbyAllies.length > 0) {
+    if (v.houseTimer <= 0 && houses.length < 5 && nearbyAllies.length > 0) {
       v.houseTimer = 11 + Math.random() * 5;
       const ang = Math.random() * Math.PI * 2;
       const dist = 18 + Math.random() * (v.radius - 20);
@@ -820,6 +967,69 @@ function stepVillagesAndStructures(world: WorldState, dt: number): void {
         });
         spawnBurst(world, sx, sy, '#38bdf8', 10, 65);
         addFloatingText(world, sx, sy - 12, 'EVO POD!', '#38bdf8');
+      }
+    }
+
+    // Found sub-villages (outposts) for main tribe capitals
+    if (v.parentVillageId !== null) {
+      if (!world.villages.some((p) => p.id === v.parentVillageId)) {
+        v.parentVillageId = null;
+      }
+    } else {
+      v.subvillageTimer -= dt;
+      const subCount = world.villages.filter((sv) => sv.parentVillageId === v.id).length;
+      if (
+        v.subvillageTimer <= 0 &&
+        subCount < 2 &&
+        villageStructures.length >= 2 &&
+        nearbyAllies.length >= 2 &&
+        world.villages.length < MAX_VILLAGES + 12
+      ) {
+        v.subvillageTimer = 15 + Math.random() * 6;
+        const ang = Math.random() * Math.PI * 2;
+        const dist = v.radius + 32 + Math.random() * 34;
+        const sx = Math.max(24, Math.min(worldW - 24, v.x + Math.cos(ang) * dist));
+        const sy = Math.max(24, Math.min(worldH - 24, v.y + Math.sin(ang) * dist));
+        const gx = Math.floor(sx / world.tileSize);
+        const gy = Math.floor(sy / world.tileSize);
+        const tile = world.tiles[gy * world.cols + gx];
+        const tooClose = world.villages.some((other) => Math.hypot(other.x - sx, other.y - sy) < 65);
+        if (!tooClose && isBuildableTile(tile, v.type)) {
+          const subId = world.nextUid++;
+          const sampleAlly = nearbyAllies[Math.floor(Math.random() * nearbyAllies.length)];
+          const subName = generateSubvillageName(v.type, world);
+          world.villages.push({
+            id: subId,
+            parentVillageId: v.id,
+            type: v.type,
+            tribeName: subName,
+            color: v.color,
+            x: sx,
+            y: sy,
+            radius: 46,
+            houseTimer: 10 + Math.random() * 4,
+            podTimer: 14 + Math.random() * 6,
+            subvillageTimer: 999,
+          });
+          world.structures.push({
+            id: world.nextUid++,
+            kind: 'house',
+            villageId: subId,
+            type: v.type,
+            color: v.color,
+            x: sx + (Math.random() - 0.5) * 12,
+            y: sy + (Math.random() - 0.5) * 12,
+            hp: 150,
+            maxHp: 150,
+            spawnSpeciesId: sampleAlly.speciesId,
+            spawnTimer: 7 + Math.random() * 3,
+            occupantUid: null,
+            progress: 0,
+            duration: 0,
+          });
+          spawnBurst(world, sx, sy, v.color, 10, 65);
+          addFloatingText(world, sx, sy - 14, subName, v.color);
+        }
       }
     }
   }

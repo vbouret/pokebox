@@ -79,6 +79,7 @@ export interface Creature {
 
 export interface Village {
   id: number;
+  parentVillageId: number | null;
   type: PokemonType;
   tribeName: string;
   color: string;
@@ -87,6 +88,7 @@ export interface Village {
   radius: number;
   houseTimer: number;
   podTimer: number;
+  subvillageTimer: number;
 }
 
 export interface Structure {

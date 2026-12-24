@@ -266,33 +266,67 @@ export function renderWorld(
     }
   }
 
-  // 3.5. Draw Tribe Village Territories & Banners
+  // 3.5. Draw Tribe Village Territories, Frontiers & Sub-village Roads
   for (const v of world.villages) {
+    if (v.parentVillageId !== null) {
+      const parent = world.villages.find((p) => p.id === v.parentVillageId);
+      if (parent) {
+        ctx.save();
+        ctx.strokeStyle = v.color;
+        ctx.globalAlpha = 0.45;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(parent.x, parent.y);
+        ctx.lineTo(v.x, v.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  for (const v of world.villages) {
+    const isSub = v.parentVillageId !== null;
     ctx.save();
-    ctx.strokeStyle = v.color;
-    ctx.globalAlpha = 0.28;
-    ctx.lineWidth = 2;
-    ctx.setLineDash([6, 4]);
+
+    // Soft territory tint
+    ctx.fillStyle = v.color;
+    ctx.globalAlpha = isSub ? 0.08 : 0.11;
+    ctx.beginPath();
+    ctx.arc(v.x, v.y, v.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dark outer contrast halo for crisp frontier visibility
+    ctx.strokeStyle = 'rgba(9, 13, 22, 0.75)';
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = isSub ? 3.2 : 4.4;
+    if (isSub) ctx.setLineDash([6, 4]);
     ctx.beginPath();
     ctx.arc(v.x, v.y, v.radius, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.fillStyle = v.color;
-    ctx.globalAlpha = 0.06;
-    ctx.fill();
+    // Bright tribe-colored frontier outline
+    ctx.strokeStyle = v.color;
+    ctx.globalAlpha = isSub ? 0.75 : 0.92;
+    ctx.lineWidth = isSub ? 1.8 : 2.6;
+    ctx.beginPath();
+    ctx.arc(v.x, v.y, v.radius, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
 
-    // Tribe name banner
-    ctx.font = 'bold 9px sans-serif';
+    // Tribe / Outpost name banner
+    ctx.font = isSub ? 'bold 8px sans-serif' : 'bold 9.5px sans-serif';
     ctx.textAlign = 'center';
-    const labelW = ctx.measureText(v.tribeName).width + 10;
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-    ctx.fillRect(v.x - labelW / 2, v.y - v.radius - 13, labelW, 12);
+    const displayLabel = isSub ? `⚑ ${v.tribeName}` : `★ ${v.tribeName}`;
+    const labelW = ctx.measureText(displayLabel).width + 10;
+    const labelH = isSub ? 11 : 13;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+    ctx.fillRect(v.x - labelW / 2, v.y - v.radius - labelH - 2, labelW, labelH);
     ctx.strokeStyle = v.color;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(v.x - labelW / 2, v.y - v.radius - 13, labelW, 12);
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(v.x - labelW / 2, v.y - v.radius - labelH - 2, labelW, labelH);
     ctx.fillStyle = '#f8fafc';
-    ctx.fillText(v.tribeName, v.x, v.y - v.radius - 4);
+    ctx.fillText(displayLabel, v.x, v.y - v.radius - 5);
   }
 
   // 3.6. Draw Houses & Evolution Pods
