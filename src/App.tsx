@@ -537,8 +537,6 @@ export function App() {
           setSpeed(s);
           setPaused(false);
         }}
-        brushSize={brushSize}
-        onChangeBrushSize={setBrushSize}
         preset={preset}
         onRegenerateWorld={handleRegenerateWorld}
         onClearCreatures={handleClearCreatures}
@@ -576,6 +574,8 @@ export function App() {
         onSelectTool={setActiveTool}
         selectedSpeciesId={selectedSpeciesId}
         onOpenPokedex={() => setPokedexOpen((v) => !v)}
+        brushSize={brushSize}
+        onChangeBrushSize={setBrushSize}
       />
 
       <div className="controls-hint">

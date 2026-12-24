@@ -30,70 +30,82 @@ export function PokemonPicker({
   }, [query, typeFilter]);
 
   return (
-    <div className="picker-drawer">
-      <div className="picker-header">
+    <section className="picker-drawer" aria-label="Gen 1 Pokédex">
+      <div className="picker-titlebar">
+        <div className="picker-titlebar-left">
+          <span className="picker-title">POKÉDEX</span>
+          <span className="picker-count">{filtered.length} / 151</span>
+        </div>
+        <button className="close-btn" onClick={onClose} title="Close Pokédex">
+          <X size={15} />
+        </button>
+      </div>
+
+      <div className="picker-body">
         <div className="picker-search">
           <Search size={14} className="search-icon" />
           <input
+            id="input-pokedex-search"
             type="text"
-            placeholder="Search Gen 1 Pokémon (# or name)..."
+            placeholder="Filter by name or # (e.g. Charizard, 25)..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             autoFocus
           />
         </div>
-        <button className="close-btn" onClick={onClose} title="Close Pokédex">
-          <X size={16} />
-        </button>
-      </div>
 
-      <div className="type-filter-bar">
-        <button
-          className={`filter-pill ${typeFilter === 'all' ? 'active' : ''}`}
-          onClick={() => setTypeFilter('all')}
-        >
-          ALL (151)
-        </button>
-        {ALL_TYPES.map((t) => (
+        <div className="type-filter-bar">
           <button
-            key={t}
-            className={`filter-pill ${typeFilter === t ? 'active' : ''}`}
-            style={
-              typeFilter === t
-                ? { backgroundColor: TYPE_COLORS[t], color: '#0f172a' }
-                : { borderColor: TYPE_COLORS[t] }
-            }
-            onClick={() => setTypeFilter(t)}
+            className={`filter-chip ${typeFilter === 'all' ? 'active' : ''}`}
+            onClick={() => setTypeFilter('all')}
           >
-            {t.toUpperCase()}
+            ALL
           </button>
-        ))}
-      </div>
+          {ALL_TYPES.map((t) => (
+            <button
+              key={t}
+              className={`filter-chip ${typeFilter === t ? 'active' : ''}`}
+              style={
+                typeFilter === t
+                  ? { backgroundColor: TYPE_COLORS[t], color: '#14110f' }
+                  : undefined
+              }
+              onClick={() => setTypeFilter(t)}
+            >
+              <span
+                className="chip-dot"
+                style={{ backgroundColor: TYPE_COLORS[t] }}
+              />
+              <span>{t.toUpperCase()}</span>
+            </button>
+          ))}
+        </div>
 
-      <div className="pokemon-grid">
-        {filtered.map((p) => (
-          <button
-            key={p.id}
-            className={`poke-card ${selectedSpeciesId === p.id ? 'selected' : ''} ${
-              p.isLegendary ? 'legendary' : ''
-            }`}
-            onClick={() => {
-              onSelectSpecies(p.id);
-              onClose();
-            }}
-            title={`#${p.id} ${p.name} (${p.types.join('/')})`}
-          >
-            <span className="poke-id">#{p.id}</span>
-            <img
-              src={getPokemonSpriteUrl(p.id)}
-              alt={p.name}
-              loading="lazy"
-              className="pixel-sprite-sm"
-            />
-            <span className="poke-name">{p.name}</span>
-          </button>
-        ))}
+        <div className="pokemon-grid">
+          {filtered.map((p) => (
+            <button
+              key={p.id}
+              className={`poke-slot ${selectedSpeciesId === p.id ? 'selected' : ''} ${
+                p.isLegendary ? 'legendary' : ''
+              }`}
+              onClick={() => {
+                onSelectSpecies(p.id);
+                onClose();
+              }}
+              title={`#${p.id} ${p.name} (${p.types.join('/')})`}
+            >
+              <span className="poke-id">#{String(p.id).padStart(3, '0')}</span>
+              <img
+                src={getPokemonSpriteUrl(p.id)}
+                alt={p.name}
+                loading="lazy"
+                className="pixel-sprite-sm"
+              />
+              <span className="poke-name">{p.name}</span>
+            </button>
+          ))}
+        </div>
       </div>
-    </div>
+    </section>
   );
 }

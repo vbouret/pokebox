@@ -1,16 +1,16 @@
 import {
   Bomb,
   CloudRain,
+  Compass,
   Droplets,
   Eye,
   Flame,
   FlaskConical,
-  Grid,
+  Grid2x2,
   Mountain,
   Radiation,
   Shuffle,
   Snowflake,
-  Sparkles,
   Trees,
   Waves,
   Zap,
@@ -25,14 +25,26 @@ interface BottomDockProps {
   onSelectTool: (t: ToolId) => void;
   selectedSpeciesId: number;
   onOpenPokedex: () => void;
+  brushSize: number;
+  onChangeBrushSize: (size: number) => void;
+}
+
+function MiniPokeball() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.6" />
+      <line x1="1.5" y1="8" x2="14.5" y2="8" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="8" cy="8" r="2.2" fill="currentColor" />
+    </svg>
+  );
 }
 
 const CATEGORIES: Array<{ id: ToolCategory; label: string; icon: React.ReactNode }> = [
-  { id: 'biomes', label: 'Biomes', icon: <Trees size={15} /> },
-  { id: 'pokemon', label: 'Pokémon', icon: <Sparkles size={15} /> },
-  { id: 'explosives', label: 'Bombs', icon: <Bomb size={15} /> },
-  { id: 'elements', label: 'Elements', icon: <Flame size={15} /> },
-  { id: 'inspect', label: 'Inspect', icon: <Eye size={15} /> },
+  { id: 'biomes', label: 'Biomes', icon: <Trees size={13} /> },
+  { id: 'pokemon', label: 'Pokémon', icon: <MiniPokeball /> },
+  { id: 'explosives', label: 'Bombs', icon: <Bomb size={13} /> },
+  { id: 'elements', label: 'Elements', icon: <Flame size={13} /> },
+  { id: 'inspect', label: 'Inspect', icon: <Eye size={13} /> },
 ];
 
 export function BottomDock({
@@ -42,16 +54,20 @@ export function BottomDock({
   onSelectTool,
   selectedSpeciesId,
   onOpenPokedex,
+  brushSize,
+  onChangeBrushSize,
 }: BottomDockProps) {
   const selectedSpec = POKEMON_BY_ID[selectedSpeciesId] || POKEMON_BY_ID[25];
+  const showBrushControl = category === 'biomes' || category === 'elements';
 
   return (
-    <div className="bottom-dock">
-      <div className="category-tabs">
+    <nav className="bottom-dock" aria-label="Sandbox tools">
+      <div className="dock-tabs">
         {CATEGORIES.map((cat) => (
           <button
             key={cat.id}
-            className={`cat-tab ${category === cat.id ? 'active' : ''}`}
+            id={`tab-${cat.id}`}
+            className={`dock-tab ${category === cat.id ? 'active' : ''}`}
             onClick={() => {
               onChangeCategory(cat.id);
               if (cat.id === 'inspect') onSelectTool('inspect');
@@ -72,237 +88,253 @@ export function BottomDock({
         ))}
       </div>
 
-      <div className="tool-tray">
-        {category === 'biomes' && (
-          <>
-            <ToolBtn
-              active={activeTool === 'biome_deep_water'}
-              onClick={() => onSelectTool('biome_deep_water')}
-              color="#1d4ed8"
-              icon={<Waves size={16} />}
-              label="Ocean"
+      <div className="dock-tray">
+        {showBrushControl && (
+          <div className="brush-well" title="Brush Radius">
+            <span className="brush-label">SIZE</span>
+            <input
+              id="slider-brush-size"
+              type="range"
+              min={1}
+              max={12}
+              value={brushSize}
+              onChange={(e) => onChangeBrushSize(Number(e.target.value))}
             />
-            <ToolBtn
-              active={activeTool === 'biome_shallow_water'}
-              onClick={() => onSelectTool('biome_shallow_water')}
-              color="#3b82f6"
-              icon={<Droplets size={16} />}
-              label="Shallows"
-            />
-            <ToolBtn
-              active={activeTool === 'biome_sand'}
-              onClick={() => onSelectTool('biome_sand')}
-              color="#eab308"
-              icon={<Grid size={16} />}
-              label="Desert"
-            />
-            <ToolBtn
-              active={activeTool === 'biome_grass'}
-              onClick={() => onSelectTool('biome_grass')}
-              color="#4ade80"
-              icon={<Grid size={16} />}
-              label="Plains"
-            />
-            <ToolBtn
-              active={activeTool === 'biome_forest'}
-              onClick={() => onSelectTool('biome_forest')}
-              color="#16a34a"
-              icon={<Trees size={16} />}
-              label="Forest"
-            />
-            <ToolBtn
-              active={activeTool === 'biome_swamp'}
-              onClick={() => onSelectTool('biome_swamp')}
-              color="#65a30d"
-              icon={<Droplets size={16} />}
-              label="Swamp"
-            />
-            <ToolBtn
-              active={activeTool === 'biome_tundra'}
-              onClick={() => onSelectTool('biome_tundra')}
-              color="#38bdf8"
-              icon={<Snowflake size={16} />}
-              label="Tundra"
-            />
-            <ToolBtn
-              active={activeTool === 'biome_volcano'}
-              onClick={() => onSelectTool('biome_volcano')}
-              color="#f97316"
-              icon={<Flame size={16} />}
-              label="Volcano"
-            />
-            <ToolBtn
-              active={activeTool === 'biome_mountain'}
-              onClick={() => onSelectTool('biome_mountain')}
-              color="#78716c"
-              icon={<Mountain size={16} />}
-              label="Mountain"
-            />
-          </>
-        )}
-
-        {category === 'pokemon' && (
-          <>
-            <button
-              className={`tool-btn wide ${activeTool === 'spawn_pokemon' ? 'active' : ''}`}
-              onClick={() => onSelectTool('spawn_pokemon')}
-            >
-              <img
-                src={getPokemonSpriteUrl(selectedSpec.id)}
-                alt={selectedSpec.name}
-                className="pixel-sprite-xs"
-              />
-              <span>Spawn {selectedSpec.name}</span>
-            </button>
-            <button className="tool-btn" onClick={onOpenPokedex}>
-              <Grid size={16} />
-              <span>Pokédex (151)</span>
-            </button>
-            <ToolBtn
-              active={activeTool === 'spawn_random'}
-              onClick={() => onSelectTool('spawn_random')}
-              color="#a855f7"
-              icon={<Shuffle size={16} />}
-              label="Random"
-            />
-            <ToolBtn
-              active={activeTool === 'spawn_biome_swarm'}
-              onClick={() => onSelectTool('spawn_biome_swarm')}
-              color="#22c55e"
-              icon={<Sparkles size={16} />}
-              label="Biome Swarm"
-            />
-          </>
-        )}
-
-        {category === 'explosives' && (
-          <>
-            <ToolBtn
-              active={activeTool === 'bomb_tnt'}
-              onClick={() => onSelectTool('bomb_tnt')}
-              color="#dc2626"
-              icon={<Bomb size={16} />}
-              label="TNT"
-            />
-            <ToolBtn
-              active={activeTool === 'bomb_voltorb'}
-              onClick={() => onSelectTool('bomb_voltorb')}
-              color="#ef4444"
-              icon={
-                <img
-                  src={getPokemonSpriteUrl(100)}
-                  alt="Voltorb"
-                  className="pixel-sprite-xs"
-                />
-              }
-              label="Voltorb Bomb"
-            />
-            <ToolBtn
-              active={activeTool === 'bomb_electrode'}
-              onClick={() => onSelectTool('bomb_electrode')}
-              color="#f97316"
-              icon={
-                <img
-                  src={getPokemonSpriteUrl(101)}
-                  alt="Electrode"
-                  className="pixel-sprite-xs"
-                />
-              }
-              label="Electrode"
-            />
-            <ToolBtn
-              active={activeTool === 'bomb_meteor'}
-              onClick={() => onSelectTool('bomb_meteor')}
-              color="#ea580c"
-              icon={<Flame size={16} />}
-              label="Meteor"
-            />
-            <ToolBtn
-              active={activeTool === 'bomb_nuke'}
-              onClick={() => onSelectTool('bomb_nuke')}
-              color="#84cc16"
-              icon={<Radiation size={16} />}
-              label="Nuke"
-            />
-          </>
-        )}
-
-        {category === 'elements' && (
-          <>
-            <ToolBtn
-              active={activeTool === 'elem_fire'}
-              onClick={() => onSelectTool('elem_fire')}
-              color="#f97316"
-              icon={<Flame size={16} />}
-              label="Fire"
-            />
-            <ToolBtn
-              active={activeTool === 'elem_rain'}
-              onClick={() => onSelectTool('elem_rain')}
-              color="#3b82f6"
-              icon={<CloudRain size={16} />}
-              label="Rain"
-            />
-            <ToolBtn
-              active={activeTool === 'elem_lightning'}
-              onClick={() => onSelectTool('elem_lightning')}
-              color="#eab308"
-              icon={<Zap size={16} />}
-              label="Lightning"
-            />
-            <ToolBtn
-              active={activeTool === 'elem_blizzard'}
-              onClick={() => onSelectTool('elem_blizzard')}
-              color="#38bdf8"
-              icon={<Snowflake size={16} />}
-              label="Blizzard"
-            />
-            <ToolBtn
-              active={activeTool === 'elem_lava'}
-              onClick={() => onSelectTool('elem_lava')}
-              color="#ea580c"
-              icon={<Flame size={16} />}
-              label="Lava"
-            />
-            <ToolBtn
-              active={activeTool === 'elem_acid'}
-              onClick={() => onSelectTool('elem_acid')}
-              color="#84cc16"
-              icon={<FlaskConical size={16} />}
-              label="Acid"
-            />
-          </>
-        )}
-
-        {category === 'inspect' && (
-          <div className="inspect-hint">
-            <Eye size={16} />
-            <span>Click any Pokémon on the map to inspect its stats, KOs, and apply god powers!</span>
+            <span className="brush-val">{brushSize}</span>
           </div>
         )}
+
+        <div className="tool-list">
+          {category === 'biomes' && (
+            <>
+              <ToolBtn
+                active={activeTool === 'biome_deep_water'}
+                onClick={() => onSelectTool('biome_deep_water')}
+                swatch="#1e40af"
+                icon={<Waves size={14} />}
+                label="Ocean"
+              />
+              <ToolBtn
+                active={activeTool === 'biome_shallow_water'}
+                onClick={() => onSelectTool('biome_shallow_water')}
+                swatch="#3b82f6"
+                icon={<Droplets size={14} />}
+                label="Shallows"
+              />
+              <ToolBtn
+                active={activeTool === 'biome_sand'}
+                onClick={() => onSelectTool('biome_sand')}
+                swatch="#e4b95b"
+                icon={<Grid2x2 size={14} />}
+                label="Desert"
+              />
+              <ToolBtn
+                active={activeTool === 'biome_grass'}
+                onClick={() => onSelectTool('biome_grass')}
+                swatch="#48b868"
+                icon={<Grid2x2 size={14} />}
+                label="Plains"
+              />
+              <ToolBtn
+                active={activeTool === 'biome_forest'}
+                onClick={() => onSelectTool('biome_forest')}
+                swatch="#1f8a4c"
+                icon={<Trees size={14} />}
+                label="Forest"
+              />
+              <ToolBtn
+                active={activeTool === 'biome_swamp'}
+                onClick={() => onSelectTool('biome_swamp')}
+                swatch="#658a24"
+                icon={<Droplets size={14} />}
+                label="Swamp"
+              />
+              <ToolBtn
+                active={activeTool === 'biome_tundra'}
+                onClick={() => onSelectTool('biome_tundra')}
+                swatch="#8dcbe8"
+                icon={<Snowflake size={14} />}
+                label="Tundra"
+              />
+              <ToolBtn
+                active={activeTool === 'biome_volcano'}
+                onClick={() => onSelectTool('biome_volcano')}
+                swatch="#d95f2b"
+                icon={<Flame size={14} />}
+                label="Volcano"
+              />
+              <ToolBtn
+                active={activeTool === 'biome_mountain'}
+                onClick={() => onSelectTool('biome_mountain')}
+                swatch="#8a8279"
+                icon={<Mountain size={14} />}
+                label="Mountain"
+              />
+            </>
+          )}
+
+          {category === 'pokemon' && (
+            <>
+              <button
+                id="tool-spawn-pokemon"
+                className={`tool-slot ${activeTool === 'spawn_pokemon' ? 'active' : ''}`}
+                onClick={() => onSelectTool('spawn_pokemon')}
+              >
+                <img
+                  src={getPokemonSpriteUrl(selectedSpec.id)}
+                  alt={selectedSpec.name}
+                  className="pixel-sprite-xs"
+                />
+                <span>{selectedSpec.name}</span>
+              </button>
+              <button id="btn-open-pokedex" className="tool-slot pokedex-trigger" onClick={onOpenPokedex}>
+                <Grid2x2 size={14} />
+                <span>Pokédex (151)</span>
+              </button>
+              <ToolBtn
+                active={activeTool === 'spawn_random'}
+                onClick={() => onSelectTool('spawn_random')}
+                swatch="#e4a83b"
+                icon={<Shuffle size={14} />}
+                label="Random"
+              />
+              <ToolBtn
+                active={activeTool === 'spawn_biome_swarm'}
+                onClick={() => onSelectTool('spawn_biome_swarm')}
+                swatch="#48a868"
+                icon={<Compass size={14} />}
+                label="Biome Swarm"
+              />
+            </>
+          )}
+
+          {category === 'explosives' && (
+            <>
+              <ToolBtn
+                active={activeTool === 'bomb_tnt'}
+                onClick={() => onSelectTool('bomb_tnt')}
+                swatch="#d94338"
+                icon={<Bomb size={14} />}
+                label="TNT"
+              />
+              <ToolBtn
+                active={activeTool === 'bomb_voltorb'}
+                onClick={() => onSelectTool('bomb_voltorb')}
+                swatch="#e0483e"
+                icon={
+                  <img
+                    src={getPokemonSpriteUrl(100)}
+                    alt="Voltorb"
+                    className="pixel-sprite-xs"
+                  />
+                }
+                label="Voltorb"
+              />
+              <ToolBtn
+                active={activeTool === 'bomb_electrode'}
+                onClick={() => onSelectTool('bomb_electrode')}
+                swatch="#e4803b"
+                icon={
+                  <img
+                    src={getPokemonSpriteUrl(101)}
+                    alt="Electrode"
+                    className="pixel-sprite-xs"
+                  />
+                }
+                label="Electrode"
+              />
+              <ToolBtn
+                active={activeTool === 'bomb_meteor'}
+                onClick={() => onSelectTool('bomb_meteor')}
+                swatch="#d95f2b"
+                icon={<Flame size={14} />}
+                label="Meteor"
+              />
+              <ToolBtn
+                active={activeTool === 'bomb_nuke'}
+                onClick={() => onSelectTool('bomb_nuke')}
+                swatch="#84b830"
+                icon={<Radiation size={14} />}
+                label="Nuke"
+              />
+            </>
+          )}
+
+          {category === 'elements' && (
+            <>
+              <ToolBtn
+                active={activeTool === 'elem_fire'}
+                onClick={() => onSelectTool('elem_fire')}
+                swatch="#e46c2b"
+                icon={<Flame size={14} />}
+                label="Fire"
+              />
+              <ToolBtn
+                active={activeTool === 'elem_rain'}
+                onClick={() => onSelectTool('elem_rain')}
+                swatch="#488cd8"
+                icon={<CloudRain size={14} />}
+                label="Rain"
+              />
+              <ToolBtn
+                active={activeTool === 'elem_lightning'}
+                onClick={() => onSelectTool('elem_lightning')}
+                swatch="#e4b838"
+                icon={<Zap size={14} />}
+                label="Lightning"
+              />
+              <ToolBtn
+                active={activeTool === 'elem_blizzard'}
+                onClick={() => onSelectTool('elem_blizzard')}
+                swatch="#7cc2e8"
+                icon={<Snowflake size={14} />}
+                label="Blizzard"
+              />
+              <ToolBtn
+                active={activeTool === 'elem_lava'}
+                onClick={() => onSelectTool('elem_lava')}
+                swatch="#d95224"
+                icon={<Flame size={14} />}
+                label="Lava"
+              />
+              <ToolBtn
+                active={activeTool === 'elem_acid'}
+                onClick={() => onSelectTool('elem_acid')}
+                swatch="#84b830"
+                icon={<FlaskConical size={14} />}
+                label="Acid"
+              />
+            </>
+          )}
+
+          {category === 'inspect' && (
+            <div className="inspect-hint">
+              <Eye size={14} />
+              <span>Select any Pokémon on the map to inspect its stats, tribe, and god actions.</span>
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </nav>
   );
 }
 
 interface ToolBtnProps {
   active: boolean;
   onClick: () => void;
-  color: string;
+  swatch: string;
   icon: React.ReactNode;
   label: string;
 }
 
-function ToolBtn({ active, onClick, color, icon, label }: ToolBtnProps) {
+function ToolBtn({ active, onClick, swatch, icon, label }: ToolBtnProps) {
   return (
     <button
-      className={`tool-btn ${active ? 'active' : ''}`}
+      className={`tool-slot ${active ? 'active' : ''}`}
       onClick={onClick}
-      style={active ? { borderColor: color, boxShadow: `0 0 10px ${color}55` } : undefined}
     >
-      <span className="tool-icon" style={{ color }}>
-        {icon}
-      </span>
+      <span className="tool-swatch" style={{ backgroundColor: swatch }} />
+      <span className="tool-icon">{icon}</span>
       <span>{label}</span>
     </button>
   );
